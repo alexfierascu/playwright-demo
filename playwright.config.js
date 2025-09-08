@@ -1,44 +1,53 @@
 // @ts-check
-import { defineConfig, devices } from '@playwright/test';
+const { defineConfig } = require('@playwright/test');
+const dotenv = require('dotenv');
+const fs = require('fs');
 
 /**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
+ * Load environment variables from the appropriate .env file
  */
-// import dotenv from 'dotenv';
-// import path from 'path';
-// dotenv.config({ path: path.resolve(__dirname, '.env') });
+function loadEnvironment() {
+    const env = process.env.NODE_ENV || 'dev';
+    const envFile = `.env.${env}`;
+
+    if (!fs.existsSync(envFile)) {
+        throw new Error(`Environment file ${envFile} not found`);
+    }
+
+    dotenv.config({ path: envFile });
+    console.log(`Loaded environment: ${env}`);
+    return env;
+}
 
 /**
- * @see https://playwright.dev/docs/test-configuration
+ * Validate that all required environment variables are present
  */
-export default defineConfig({
-  testDir: './tests',
-  /* Run tests in files in parallel */
-  fullyParallel: true,
-  /* Fail the build on CI if you accidentally left test.only in the source code. */
-  forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
-  /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
-  use: {
-    /* Base URL to use in actions like `await page.goto('/')`. */
-    // baseURL: 'http://localhost:3000',
+function validateEnvironment() {
+    const requiredVars = ['USERNAME', 'PASSWORD', 'BASE_URL'];
+    const missing = requiredVars.filter(varName => !process.env[varName]);
 
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
-  },
+    if (missing.length > 0) {
+        throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+    }
+}
 
-  /* Configure projects for major browsers */
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+// Initialize environment
+loadEnvironment();
+validateEnvironment();
+
+// Export Playwright configuration
+module.exports = defineConfig({
+    testDir: './tests',
+    fullyParallel: true,
+    forbidOnly: !!process.env.CI,
+    retries: process.env.CI ? 2 : 0,
+    workers: process.env.CI ? 1 : undefined,
+    reporter: 'html',
+
+    use: {
+        baseURL: process.env.BASE_URL,
+        browserName: 'chromium',
+        headless: false,
+        trace: 'on-first-retry',
     },
-  ],
 });
-
